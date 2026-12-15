@@ -6,6 +6,9 @@
 适用于「自有项目、固定版本模式」：每次发版由项目 CI 更新 cask 的 `version` / `sha256` / `url`。
 （若是 `version :latest` 模式——如 `studio`——则不需要本 action，tap 不随发布更新。）
 
+action 只能渲染单架构、单 `url` 的简单 cask：分架构资产（`on_arm` / `on_intel`）
+或其他额外 stanza 一律需手写，见下方「注意事项」。
+
 ## 输入
 
 | 输入 | 必填 | 说明 |
@@ -34,7 +37,7 @@
     cask-path: homebrew-tap/Casks/<app>.rb
     version: <版本>
     sha256: <安装包 sha256>
-    url: https://<发布源>/<app>-<version>-<arch>.dmg   # 直链，如 GitHub Releases / 自有 CDN
+    url: https://<发布源>/<app>-<version>.dmg   # 直链，如 GitHub Releases / 自有 CDN
     app-name: <应用显示名>
     desc: <应用描述>          # 可选
     homepage: <项目主页>      # 可选
@@ -68,5 +71,6 @@ end
 
 - **渲染会覆盖目标 cask 文件**。若该 cask 有额外 stanza（如 `livecheck`、`depends_on`、
   `uninstall`、`postflight_steps`、`zap`），本 action 不会保留——它只适用于由项目 CI 全量维护的
-  简单 cask。第三方 App 的 cask（见根目录 `AGENTS.md`）是手写维护的，不要用本 action 覆盖。
+  简单 cask。第三方 App 与 `cam4u` 这类由探测脚本维护的 cask（见根目录 `AGENTS.md`）
+  是手写维护的，不要用本 action 覆盖。
 - action 需要目标仓库的写权限 token（`contents: write`）。

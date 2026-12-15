@@ -56,9 +56,9 @@ docs/      共享工具的用法文档
     cask-path: homebrew-tap/Casks/<app>.rb
     version: <版本>
     sha256: <安装包 sha256>
-    url: https://<发布源>/<app>-<version>-<arch>.dmg   # 直链，如 GitHub Releases / 自有 CDN
+    url: https://<发布源>/<app>-<version>.dmg   # 直链，如 GitHub Releases / 自有 CDN
     app-name: <应用显示名>
 ```
 
-> 该 action 会**整文件覆盖**目标 cask，仅适用于由项目 CI 全量维护的简单 cask；
-> 第三方 App 的 cask 是手写维护的，不要用它覆盖。
+> 该 action 会**整文件覆盖**目标 cask，仅适用于由项目 CI 全量维护的单架构简单 cask；
+> 第三方 App 与 `cam4u` 这类由探测脚本维护的 cask 是手写维护的，不要用它覆盖。

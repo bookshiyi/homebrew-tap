@@ -107,6 +107,7 @@ workflow **不再安装/校验 7-Zip**：脚本只打印实际版本（`使用 7
 - **cam4u**：自有项目，发布产物里带 `latest.json` 清单（`releases[0]` 给出 version 与每个资产的 sha256），故用 `:json` 策略取版本，脚本再拿清单的官方 sha256 校验两个架构的 tar.gz 并核对包内 App 版本。
   上游只发 **tar.gz**（内含 `cam4u.app`），arm64 / x86_64 分成两个资产，因此 cask 用 `on_arm` / `on_intel` 分别写 `url` + `sha256`，脚本按块改写校验值。若上游某天只给 latest 固定链接，脚本会显式报错而非写入不可复现的 URL。
   App 只做 **ad-hoc 签名**（未做 Developer ID 签名与公证），必须 `postflight_steps` 清 quarantine，否则首次启动会被 Gatekeeper 判为「已损坏」。
+  cask 里**有意不声明 `auto_updates`**：声明后 `brew upgrade`（不带 `--greedy`）会跳过它，而本 tap 的版本管理依赖 brew 能升级（README「更新」）。改之前先想清楚这条链路。
 - **boya-central**：官网页面直出 `BOYACentral-<version>.pkg`，一个正则即可。风险是页面改版导致失配——失配会**显式报错**而非静默返回旧版本。
   脚本升级时还会校验 Apple 签名与公证、比对包内 App 版本；若上游 **pkg 标识漂移**（真实发生过：1.1.x 的 `com.boyaCentral.BOYA.*` → 1.2.4 的 `com.ccncv.boya.central` / `com.jiayz.virtualaudiodriver`），会自动改写 `uninstall pkgutil` 并在 PR 描述里高亮。
 - **xianyu-seller-im**：该 App 无更新 feed、OSS 不可列目录、卖家工作台 SPA 里写死的链接常年滞后（1.2.0 发布后仍指向 1.0.4），因此改为对确定性文件名做存在性探测，并要求 **mac 包与 win 包同时存在**才认定为正式发布。

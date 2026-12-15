@@ -9,12 +9,13 @@ name: Update Casks
 #
 # runner 分配原则：能做到的用 ubuntu，有平台限制的才用 macos。
 #   pixso                                    → ubuntu-latest（纯 Ruby，不读 dmg）
-#   读 dmg 的三个（mimo / xianyu）→ ubuntu-26.04（镜像自带 7zip 26.00；
+#   cam4u                                    → ubuntu-latest（tar.gz + tar，无需 7-Zip）
+#   读 dmg 的两个（mimo / xianyu）→ ubuntu-26.04（镜像自带 7zip 26.00；
 #     读 APFS 需 >= 22.00、读 XZ(ULMO) 压缩的 dmg 需 >= 24.01，而 ubuntu-latest 现为 24.04，只带 23.01）
 #   boya                                     → macos-latest（签名/公证校验依赖 pkgutil、spctl，macOS 专有）
 # 本仓库为 public，两类标准 runner 均免费。
 #
-# 读 dmg 的三个 job 钉死 ubuntu-26.04（README 亦建议钉具体版本），避免 `-latest`
+# 读 dmg 的两个 job 钉死 ubuntu-26.04（README 亦建议钉具体版本），避免 `-latest`
 # 迁移时被静默换镜像；待 ubuntu-latest 升到 26.04 后可改回，也可继续钉着。
 #
 # 注意：schedule 触发时 github.event.inputs 为 null，故条件里显式判断
@@ -34,6 +35,7 @@ on:
         options:
           - all
           - boya-central
+          - cam4u
           - mimo-desktop
           - pixso
           - xianyu-seller-im
@@ -48,6 +50,18 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  cam4u:
+    # 纯 Ruby + tar（macOS 归档），无需 7-Zip
+    if: ${{ github.event_name == 'schedule' || github.event.inputs.cask == 'all' || github.event.inputs.cask == 'cam4u' }}
+    uses: ./.github/workflows/update-cask.yml
+    with:
+      cask: cam4u
+      script: scripts/update-cam4u.rb
+      file: Casks/cam4u.rb
+      runner: ubuntu-latest
+      source: 官方发布清单 `github.com/bookshiyi/cam4u/releases/latest/download/latest.json`
+      extra: 已用清单自带的官方 sha256 校验（arm64 / x86_64 各一），并核对包内 App 版本
+
   pixso:
     # 纯 Ruby，无需 macOS 命令
     if: ${{ github.event_name == 'schedule' || github.event.inputs.cask == 'all' || github.event.inputs.cask == 'pixso' }}

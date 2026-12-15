@@ -103,9 +103,44 @@ module CaskUpdate
     version
   end
 
+  # ---- tar.gz 解析 -------------------------------------------------------
+
+  # 从 tar.gz 中读出顶层 .app 的 Info.plist，返回 { key => value }。
+  # 用 `tar -xzOf` 流式抽取（macOS 的 bsdtar 与 Linux 的 GNU tar 均支持），
+  # 用于上游直接分发 .app 归档（无 dmg）的场景，如 cam4u。
+  def app_info_from_tarball(tarball_path)
+    # 必须分开收 stdout / stderr：macOS bsdtar 打包的归档带 pax 扩展头时，
+    # GNU tar（CI 的 ubuntu runner）会对每个成员打 `忽略未知的扩展头关键字` 警告，
+    # 合并进 stdout 会拼到 `<?xml` 前面，让 plist 解析报 Malformed XML 这种误导性错误。
+    list, err, status = Open3.capture3("tar", "-tzf", tarball_path)
+    unless status.success?
+      raise "tar 列出 #{File.basename(tarball_path)} 失败: #{[err, list].reject(&:empty?).join(' ')[0, 300]}"
+    end
+
+    # 归档由 `tar -czf ... -C <tmp> .` 产生，成员前缀可能是 "./"；
+    # 与 dmg 同理，允许一层目录前缀，但不得更深（排除 Frameworks 内的 Helper.app）。
+    top_app = list.split("\n").find { |p| p.match?(%r{\A(?:\./)?(?:[^/]+/)?[^/]+\.app/Contents/Info\.plist\z}) }
+    raise "tar.gz 内未找到顶层 .app/Contents/Info.plist（包结构可能已变）" if top_app.nil?
+
+    xml, ex_err, ex_status = Open3.capture3("tar", "-xzOf", tarball_path, top_app)
+    raise "tar 抽取 #{top_app} 失败: #{ex_err[0, 300]}" unless ex_status.success?
+
+    parse_plist(xml)
+  end
+
+  # 从 tar.gz 中读出顶层 .app 的版本号
+  def app_version_from_tarball(tarball_path)
+    info = app_info_from_tarball(tarball_path)
+    version = info["CFBundleShortVersionString"]
+    raise "未能从 Info.plist 解析 CFBundleShortVersionString" if version.nil? || version.empty?
+
+    version
+  end
+
   # ---- cask 读写 ---------------------------------------------------------
 
-  # 读 cask 的 version / sha256 / url 及原始文本
+  # 读 cask 的 version / sha256 / url 及原始文本。
+  # 分架构 cask（sha256 写在 on_arm / on_intel 块内）没有顶层 sha256，故它可为 nil。
   def read_cask(path)
     raise "cask 文件不存在: #{path}" unless File.exist?(path)
 
@@ -113,17 +148,61 @@ module CaskUpdate
     version = text[/^  version\s+"([^"]+)"/, 1]
     sha256 = text[/^  sha256\s+"([^"]+)"/, 1]
     url = text[/^  url\s+"([^"]+)"/, 1]
-    raise "#{path} 解析失败（version/sha256 缺失）" if version.nil? || sha256.nil?
+    raise "#{path} 解析失败（version 缺失）" if version.nil?
 
     { version: version, sha256: sha256, url: url, text: text }
   end
 
-  # 精准替换 cask 的 version / sha256（可选 url），不动其它内容
-  def rewrite_cask(path, text, version:, sha256:, url: nil)
+  # 精准替换 cask 的 version / sha256 / url（可选），不动其它内容。
+  # sha256_by_arch 用于分架构 cask：按 { "arm" => sha, "intel" => sha } 写各自块内的 sha256。
+  #
+  # 护栏：只给 version 而不给任何校验值时必须报错。否则 cask 的 sha256 行被删掉/改成
+  # 别的形态时，脚本会「安静地只升版本」，workflow 仍能 diff 出改动并开出
+  # version 与下载包不匹配的 PR（CI 里没有 brew audit 兜底）。
+  def rewrite_cask(path, text, version:, sha256: nil, url: nil, sha256_by_arch: nil)
+    raise "#{path}: 既未给 sha256 也未给 sha256_by_arch，拒绝只改 version" if sha256.nil? && sha256_by_arch.nil?
+
     text = text.sub(/^  version\s+"[^"]+"/) { %(  version "#{version}") }
-    text = text.sub(/^  sha256\s+"[^"]+"/)  { %(  sha256 "#{sha256}") }
-    text = text.sub(/^  url\s+"[^"]+"/)     { %(  url "#{url}") } if url
+    if sha256
+      unless text.match?(/^  sha256\s+"[^"]+"/)
+        raise "#{path}: 无顶层 sha256 行，拒绝只改 version（分架构 cask 请用 sha256_by_arch）"
+      end
+
+      text = text.sub(/^  sha256\s+"[^"]+"/) { %(  sha256 "#{sha256}") }
+    end
+    text = text.sub(/^  url\s+"[^"]+"/) { %(  url "#{url}") } if url
+    (sha256_by_arch || {}).each do |arch, sum|
+      text = apply_arch_sha(text, arch: arch, sha256: sum)
+    end
     File.write(path, text)
+  end
+
+  # 替换 on_arm / on_intel 块内的 sha256 行。
+  # 块的起止按缩进配对（不硬编码 2 空格），并容忍行尾注释；找不到对应块或
+  # sha256 行时显式报错：cask 结构变了，静默跳过会写出错误的校验值。
+  def apply_arch_sha(text, arch:, sha256:)
+    replaced = 0
+    current = nil
+    indent = nil
+    out = text.lines.map do |line|
+      if (m = line.match(/\A(\s*)on_(arm|intel) do\b/))
+        current = m[2]
+        indent = m[1]
+        line
+      elsif indent && line.match?(/\A#{Regexp.escape(indent)}end\b/)
+        current = nil
+        indent = nil
+        line
+      elsif current == arch.to_s && (m = line.match(/\A(\s*sha256 )"[0-9a-f]{64}"(.*)\z/m))
+        replaced += 1
+        %(#{m[1]}"#{sha256}"#{m[2]})
+      else
+        line
+      end
+    end
+    raise "on_#{arch} 块内未找到 sha256 行（cask 结构可能已变）" if replaced.zero?
+
+    out.join
   end
 
   # ---- 杂项 --------------------------------------------------------------
