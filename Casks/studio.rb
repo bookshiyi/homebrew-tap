@@ -5,7 +5,10 @@ cask "studio" do
   url "https://vault.insightop.com/studio/darwin/?latest"
   name "Studio"
   desc "Studio 桌面端（Electron 薄壳：多标签加载远程实例）"
-  homepage "https://github.com/insightop/studio"
+  homepage "https://github.com/bookshiyi/studio"
+
+  # 发布产物只有 arm64 dmg（vault 的 ?latest 固定指向最新 arm64 包）
+  depends_on arch: :arm64
 
   app "Studio.app"
 

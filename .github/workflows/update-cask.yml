@@ -55,9 +55,6 @@ jobs:
 
       - name: Detect & update
         id: detect
-        env:
-          # 供 dsh 脚本查 GitHub API（避免匿名限流）；其余脚本不使用
-          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
 
@@ -79,10 +76,6 @@ jobs:
           if printf '%s\n' "$out" | grep -qx 'pkgutil_changed=true'; then
             actual="$(printf '%s\n' "$out" | sed -n 's/^pkgutil_actual=//p')"
             add_note "⚠️ **上游 pkg 标识发生漂移**，已自动改写 \`uninstall pkgutil\` 为 \`${actual}\`。卸载依赖该列表，请重点复核。"
-          fi
-          # DSH：上游资产改名 → 已改写 cask 的 url
-          if printf '%s\n' "$out" | grep -qx 'url_changed=true'; then
-            add_note "⚠️ **上游发布资产已改名**，已自动同步修正 cask 的 \`url\`。请确认新 URL 可正常下载。"
           fi
           {
             echo "notes<<__NOTES_EOF__"
