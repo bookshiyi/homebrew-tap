@@ -34,7 +34,7 @@
     cask-path: homebrew-tap/Casks/<app>.rb
     version: <版本>
     sha256: <安装包 sha256>
-    url: https://vault.insightop.com/<project>/<type>/<app>-<version>-<arch>.dmg
+    url: https://<发布源>/<app>-<version>-<arch>.dmg   # 直链，如 GitHub Releases / 自有 CDN
     app-name: <应用显示名>
     desc: <应用描述>          # 可选
     homepage: <项目主页>      # 可选

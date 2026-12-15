@@ -1,12 +1,12 @@
-# insightop/homebrew-tap
+# bookshiyi/homebrew-tap
 
-Insightop 组织自有 Homebrew tap，分发桌面应用的安装包（cask）。
+个人 Homebrew tap，分发桌面应用的安装包（cask）：自有项目 + 常用第三方 App。
 
 ## 安装
 
 ```bash
-brew tap insightop/tap
-brew install studio xianyu-seller-im boya-central  pixso mimo-desktop
+brew tap bookshiyi/tap
+brew install studio cam4u xianyu-seller-im boya-central pixso mimo-desktop
 ```
 
 ## 更新
@@ -16,21 +16,22 @@ brew install studio xianyu-seller-im boya-central  pixso mimo-desktop
 brew upgrade --cask --greedy studio
 
 # 固定版本模式（其余 cask：普通升级语义）
-brew upgrade --cask xianyu-seller-im boya-central  pixso mimo-desktop
+brew upgrade --cask cam4u xianyu-seller-im boya-central pixso mimo-desktop
 ```
 
 ## 可用 cask
 
 | cask | 应用 | 说明 |
 | --- | --- | --- |
-| `studio` | Studio | Insightop 自研桌面端 |
+| `studio` | Studio | 自研桌面端（Electron 薄壳，仅 Apple Silicon） |
+| `cam4u` | cam4u | 多相机预览 + 条码识别桌面端（Rust / gpui，自有项目） |
 | `xianyu-seller-im` | 闲鱼卖家客服 | 闲鱼商家客服客户端（仅 Apple Silicon） |
 | `boya-central` | BOYA Central | 博雅麦克风桌面端，含 CoreAudio 驱动 |
 | `pixso` | Pixso | 博思云创协同设计工具 |
 | `mimo-desktop` | Xiaomi MiMo | 小米 MiMo 桌面端（仅 Apple Silicon） |
 
-第三方 App 的 cask 由本仓库的定时任务自动探测上游新版本并开 PR，人工确认后合并，
-因此版本通常能及时跟上上游。
+第三方 App 与自有项目 `cam4u` 的 cask，由本仓库的定时任务自动探测上游新版本并开 PR，
+人工确认后合并，因此版本通常能及时跟上上游。
 
 ## 仓库结构
 
@@ -55,7 +56,7 @@ docs/      共享工具的用法文档
     cask-path: homebrew-tap/Casks/<app>.rb
     version: <版本>
     sha256: <安装包 sha256>
-    url: https://vault.insightop.com/<project>/<type>/<app>-<version>-<arch>.dmg
+    url: https://<发布源>/<app>-<version>-<arch>.dmg   # 直链，如 GitHub Releases / 自有 CDN
     app-name: <应用显示名>
 ```
 

@@ -4,12 +4,12 @@
 
 ## 项目概览
 
-Insightop 自有 Homebrew tap，分发桌面应用的 cask。cask 分三类：
+bookshiyi 个人 Homebrew tap，分发自有项目与常用第三方 App 的 cask。cask 分三类：
 
 | 类型 | 特征 | 维护方式 |
 | --- | --- | --- |
 | 自有项目（latest 模式） | `version :latest` + `sha256 :no_check` + 固定 `?latest` URL | tap **不随发布更新**；项目 CI 只构建并上传 |
-| 自有项目（固定版本模式） | 固定 `version` / `sha256` | 项目 CI 用 [`docs/render-cask.md`](docs/render-cask.md) 的 action 更新 |
+| 自有项目（固定版本模式） | 固定 `version` / `sha256` | 项目 CI 用 [`docs/render-cask.md`](docs/render-cask.md) 的 action 更新，或用本仓库的探测脚本（如 `cam4u`） |
 | 第三方官方 App | 指向上游下载源 + 固定 `sha256` | **本仓库的定时任务自动探测并开 PR**，人工合并 |
 
 本仓库为 **public**，GitHub 标准 runner（含 macOS）免费。
@@ -19,6 +19,7 @@ Insightop 自有 Homebrew tap，分发桌面应用的 cask。cask 分三类：
 ```
 Casks/                          # 每个 cask 一个文件，文件名即 token
 ├── studio.rb                   # 自有，latest 模式
+├── cam4u.rb                    # 自有，自动检测（GitHub Releases）
 ├── xianyu-seller-im.rb         # 第三方，自动检测
 ├── boya-central.rb             # 第三方，自动检测
 ├── pixso.rb                    # 第三方，自动检测
@@ -42,12 +43,13 @@ docs/
 
 ```bash
 # 人工核对所有 cask 的上游版本
-brew livecheck --tap insightop/tap
+brew livecheck --tap bookshiyi/tap
 
 # 本地自检单个探测脚本（强制全链路下载校验，不修改文件）
 PIXSO_VERIFY=1    ruby scripts/update-pixso.rb
 XIANYU_VERIFY=1   ruby scripts/update-xianyu.rb
 MIMO_VERIFY=1     ruby scripts/update-mimo.rb
+CAM4U_VERIFY=1    ruby scripts/update-cam4u.rb
 BOYA_VERIFY=1     ruby scripts/update-boya.rb    # 仅 macOS
 
 # 语法与 workflow 校验
@@ -81,6 +83,7 @@ brew audit --cask --strict <token>
 | cask | runner | 7-Zip | 原因 |
 | --- | --- | --- | --- |
 | `pixso` | ubuntu-latest | — | 纯 Ruby，不读 dmg |
+| `cam4u` | ubuntu-latest | — | 纯 Ruby + `tar`（读 tar.gz 内的 .app） |
 | `mimo-desktop` | **ubuntu-26.04** | 镜像自带 | 7-Zip 读 dmg |
 | `xianyu-seller-im` | **ubuntu-26.04** | 镜像自带 | 7-Zip 读 dmg（**APFS**） |
 | `boya-central` | **macos-latest** | — | pkg 签名/公证校验依赖 `pkgutil --check-signature`、`spctl`（macOS 专有） |
@@ -101,6 +104,9 @@ workflow **不再安装/校验 7-Zip**：脚本只打印实际版本（`使用 7
 
 ## 各 cask 的探测要点与风险
 
+- **cam4u**：自有项目，发布产物里带 `latest.json` 清单（`releases[0]` 给出 version 与每个资产的 sha256），故用 `:json` 策略取版本，脚本再拿清单的官方 sha256 校验两个架构的 tar.gz 并核对包内 App 版本。
+  上游只发 **tar.gz**（内含 `cam4u.app`），arm64 / x86_64 分成两个资产，因此 cask 用 `on_arm` / `on_intel` 分别写 `url` + `sha256`，脚本按块改写校验值。若上游某天只给 latest 固定链接，脚本会显式报错而非写入不可复现的 URL。
+  App 只做 **ad-hoc 签名**（未做 Developer ID 签名与公证），必须 `postflight_steps` 清 quarantine，否则首次启动会被 Gatekeeper 判为「已损坏」。
 - **boya-central**：官网页面直出 `BOYACentral-<version>.pkg`，一个正则即可。风险是页面改版导致失配——失配会**显式报错**而非静默返回旧版本。
   脚本升级时还会校验 Apple 签名与公证、比对包内 App 版本；若上游 **pkg 标识漂移**（真实发生过：1.1.x 的 `com.boyaCentral.BOYA.*` → 1.2.4 的 `com.ccncv.boya.central` / `com.jiayz.virtualaudiodriver`），会自动改写 `uninstall pkgutil` 并在 PR 描述里高亮。
 - **xianyu-seller-im**：该 App 无更新 feed、OSS 不可列目录、卖家工作台 SPA 里写死的链接常年滞后（1.2.0 发布后仍指向 1.0.4），因此改为对确定性文件名做存在性探测，并要求 **mac 包与 win 包同时存在**才认定为正式发布。
@@ -111,12 +117,13 @@ workflow **不再安装/校验 7-Zip**：脚本只打印实际版本（`使用 7
 
 ## 共享库 `scripts/lib/cask_update.rb`
 
-五个探测脚本共用，避免重复实现：
+所有探测脚本共用，避免重复实现：
 
 - 7-Zip 定位（优先 `7zz`；**不校验版本**，版本要求见上节）
 - XML plist 解析（用 REXML，**不依赖 macOS 的 `plutil`**）
 - dmg 内顶层 App 版本读取（用 7-Zip 流式抽取，**不依赖 `hdiutil`**）
-- cask 的 `version` / `sha256` / `url` 读写
+- tar.gz 内顶层 App 版本读取（用 `tar -xzOf`，macOS/Linux 通用，用于直接分发 .app 归档的上游）
+- cask 的 `version` / `sha256` / `url` 读写（含分架构 cask 的 `on_arm` / `on_intel` 块内 sha256）
 - 下载、临时目录创建与清理
 
 跨平台注意点（都已踩过坑）：
@@ -128,7 +135,7 @@ workflow **不再安装/校验 7-Zip**：脚本只打印实际版本（`使用 7
 
 ## 未公证 App 的 Gatekeeper 处理
 
-Homebrew 下载安装包后会打上 `com.apple.quarantine`。若上游只做 Developer ID 签名、**未做 Apple 公证**，
+Homebrew 下载安装包后会打上 `com.apple.quarantine`。若上游只做 Developer ID 签名（或仅 ad-hoc 签名）、**未做 Apple 公证**，
 首次启动会被 Gatekeeper 拦下并弹「无法验证开发者」。这类 cask 需在安装后清除该标记：
 
 ```ruby
@@ -158,6 +165,7 @@ spctl -a -vvv -t exec /Applications/Xxx.app
 | cask | 上游公证 | 处理 |
 | --- | --- | --- |
 | `studio` | 未公证 | 已有 `postflight_steps` |
+| `cam4u` | 未公证（仅 ad-hoc 签名） | 已有 `postflight_steps` |
 | `xianyu-seller-im` | 未公证 | 已有 `postflight_steps` |
 | `boya-central` | 已公证（pkg） | 不需要 |
 | `pixso` | 已公证 | 不需要 |
