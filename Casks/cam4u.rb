@@ -30,6 +30,9 @@ cask "cam4u" do
   # 必须能升级它；声明 auto_updates 后 brew 会（除非 --greedy）跳过这个 cask，
   # README「更新」一节的用法就失效了。
   depends_on macos: :big_sur  # Info.plist LSMinimumSystemVersion 11.0
+  # 录像调 ffmpeg 子进程（非 MJPEG 编码路径需要 5.0+）；声明为公式依赖由 brew 自动安装，
+  # 不装也能正常预览与截图。
+  depends_on formula: "ffmpeg"
 
   app "cam4u.app"
 
@@ -41,11 +44,4 @@ cask "cam4u" do
         args: ["-dr", "com.apple.quarantine", "{{appdir}}/cam4u.app"],
         sudo: false
   end
-
-  # caveats 按 Homebrew 的 stanza 顺序必须排在最后（postflight_steps 之后）。
-  caveats <<~EOS
-    录像功能需要系统已安装 ffmpeg（`brew install ffmpeg`，需 5.0+）。
-    App 可在应用内自更新：此时 Homebrew 记录的版本会滞后于 App 内显示的版本，
-    要等 tap 跟进该版本；之后 `brew upgrade --cask cam4u` 才会用 tap 的版本重装。
-  EOS
 end
