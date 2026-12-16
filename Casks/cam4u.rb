@@ -1,15 +1,15 @@
 cask "cam4u" do
-  version "0.2.5"
+  version "0.2.6"
 
   # 上游只发 tar.gz（内含 cam4u.app），macOS 两个架构各一个资产，
   # 故用 on_arm / on_intel 分别取下载地址与校验值。
   on_arm do
-    sha256 "531735dde19aadef59dfa390affe34ca105d7236fadc1dc3add3a9695e90a2f0"
+    sha256 "d0b74f5929f16bfa77c6d10f337b4286f1fa740b1399dcd313712c12fb6245e8"
     url "https://github.com/bookshiyi/cam4u/releases/download/v#{version}/cam4u-aarch64-apple-darwin.tar.gz"
   end
 
   on_intel do
-    sha256 "abb37c803cb21feb6975952279343fbd8e991d44af99d8dc068eaf1cab6f11de"
+    sha256 "0cb34861f8e5b284d0d4e50b096e4e54f9c359bc6a3384f4b85ea7258d46d791"
     url "https://github.com/bookshiyi/cam4u/releases/download/v#{version}/cam4u-x86_64-apple-darwin.tar.gz"
   end
 
