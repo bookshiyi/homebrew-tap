@@ -44,4 +44,12 @@ cask "cam4u" do
         args: ["-dr", "com.apple.quarantine", "{{appdir}}/cam4u.app"],
         sudo: false
   end
+
+  # 卸载前先让 App 退出：正在录像时直接删 .app 会留下没收尾的 mkv，
+  # 且被删进程仍持有相机。quit 走的是 Bundle Identifier（com.bookshiyi.cam4u）。
+  uninstall quit: "com.bookshiyi.cam4u"
+
+  # 有意不写 zap：cam4u 不写任何配置/缓存/偏好（日志走 stderr，自更新走临时目录），
+  # 唯一的落盘是 ~/Pictures/cam4u 下的截图与录像——那是用户数据，
+  # `brew uninstall --zap` 不该把它删掉。
 end
