@@ -30,6 +30,9 @@ cask "cam4u" do
   # 必须能升级它；声明 auto_updates 后 brew 会（除非 --greedy）跳过这个 cask，
   # README「更新」一节的用法就失效了。
   depends_on macos: :big_sur  # Info.plist LSMinimumSystemVersion 11.0
+  # 录像调 ffmpeg 子进程（非 MJPEG 编码路径需要 5.0+）；声明为公式依赖由 brew 自动安装，
+  # 不装也能正常预览与截图。
+  depends_on formula: "ffmpeg"
 
   app "cam4u.app"
 
@@ -42,10 +45,11 @@ cask "cam4u" do
         sudo: false
   end
 
-  # caveats 按 Homebrew 的 stanza 顺序必须排在最后（postflight_steps 之后）。
-  caveats <<~EOS
-    录像功能需要系统已安装 ffmpeg（`brew install ffmpeg`，需 5.0+）。
-    App 可在应用内自更新：此时 Homebrew 记录的版本会滞后于 App 内显示的版本，
-    要等 tap 跟进该版本；之后 `brew upgrade --cask cam4u` 才会用 tap 的版本重装。
-  EOS
+  # 卸载前先让 App 退出：正在录像时直接删 .app 会留下没收尾的 mkv，
+  # 且被删进程仍持有相机。quit 走的是 Bundle Identifier（com.bookshiyi.cam4u）。
+  uninstall quit: "com.bookshiyi.cam4u"
+
+  # 有意不写 zap：cam4u 不写任何配置/缓存/偏好（日志走 stderr，自更新走临时目录），
+  # 唯一的落盘是 ~/Pictures/cam4u 下的截图与录像——那是用户数据，
+  # `brew uninstall --zap` 不该把它删掉。
 end
