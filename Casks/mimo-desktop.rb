@@ -1,6 +1,6 @@
 cask "mimo-desktop" do
-  version "26.1209.91715"
-  sha256 "92bc36df386b81a39b0e15b192f4292b9868eed5da754b5a81a07f1661c247e1"
+  version "26.1218.181730"
+  sha256 "e996930e6d071756a859fc21a82dac0f4a63e866697e98545d16337b762f5b43"
 
   # 官方同时提供固定 URL（XiaomiMiMo-latest-arm64.dmg）与版本化 URL；
   # 用版本化 URL，以便 sha256 固定校验与版本追踪。版本号形如 26.922.220226。
